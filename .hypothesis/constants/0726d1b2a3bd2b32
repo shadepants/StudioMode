@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\powers\code-complexity-analyzer\src\core\language_detector.py
+# hypothesis_version: 6.151.3
+
+[', ', '.cs', '.go', '.java', '.js', '.jsx', '.py', '.ts', '.tsx', ':\\s*\\w+\\s*=', '^class\\s+\\w+\\s*:', '^const\\s+\\w+\\s*=', '^def\\s+\\w+\\s*\\(', '^from\\s+\\w+\\s+import', '^func\\s+\\w+\\s*\\(', '^function\\s+\\w+\\s*\\(', '^import\\s+[\\w.]+;', '^import\\s+\\(', '^import\\s+\\w+', '^interface\\s+\\w+', '^let\\s+\\w+\\s*=', '^namespace\\s+[\\w.]+', '^package\\s+[\\w.]+;', '^package\\s+\\w+', '^type\\s+\\w+\\s*=', '^using\\s+[\\w.]+;', 'csharp', 'go', 'java', 'javascript', 'python', 'typescript']

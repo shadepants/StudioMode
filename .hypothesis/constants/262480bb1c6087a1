@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\plugins\kiro\kiro_config.py
+# hypothesis_version: 6.151.3
+
+['.kiro/steering', 'AsyncMemoryClient', 'BaseAgentService', 'absolute_from_core', 'async_first', 'async_required', 'conventions', 'doc_style', 'forbidden_imports', 'function_template', 'google', 'import os.environ', 'import_style', 'product', 'product.md', 'property_based', 'pytest', 'required_base_class', 'required_imports', 'service_template', 'structure', 'structure.md', 'studio_mode', 'tech', 'tech.md', 'test_framework', 'test_style']

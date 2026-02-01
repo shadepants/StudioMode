@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\powers\code-complexity-analyzer\src\analyzers\base.py
+# hypothesis_version: 6.151.3
+
+['.cs', '.go', '.java', '.js', '.py', '.ts', '.txt', 'csharp', 'go', 'java', 'javascript', 'python', 'typescript', 'w']

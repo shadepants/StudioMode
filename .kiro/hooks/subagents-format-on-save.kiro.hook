@@ -1,0 +1,13 @@
+{
+  "name": "Subagents Format on Save",
+  "version": "1.0.0",
+  "description": "Automatically format subagents Python files with black and isort on save",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [".kiro/subagents/**/*.py"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A Python file in the subagents system was just saved. Format it with black and isort to ensure code quality. Run: `black <file>` and `isort <file>`. Show me what was changed."
+  }
+}

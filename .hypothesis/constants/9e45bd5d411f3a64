@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\plugins\studio\studio_filesystem_adapter.py
+# hypothesis_version: 6.151.3
+
+[30.0, '*', '.', 'r', 'utf-8', 'w']

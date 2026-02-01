@@ -1,0 +1,21 @@
+# Core analysis engines
+radon>=6.0.1
+lizard>=1.17.10
+
+# MCP server framework
+mcp>=0.9.0
+
+# Testing frameworks
+pytest>=7.4.0
+pytest-asyncio>=0.21.0
+hypothesis>=6.92.0
+
+# Data validation
+pydantic>=2.5.0
+
+# Configuration management
+pyyaml>=6.0.1
+
+# Report generation
+jinja2>=3.1.2
+markdown>=3.5.0

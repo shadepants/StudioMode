@@ -1,0 +1,269 @@
+# Property-Based Testing Power Configuration
+#
+# This file contains default configuration for the Property-Based Testing Power.
+# You can override these settings in your project's .kiro/config/pbt.yaml file.
+
+# Test Execution Configuration
+execution:
+  # Number of test examples to generate per property
+  # - Development: 10-50 for fast feedback
+  # - CI/CD: 100-1000 for thorough testing
+  # - Production: 1000+ for critical code
+  num_examples: 100
+
+  # Timeout for test execution in seconds
+  # Increase for complex properties or slow functions
+  timeout_seconds: 60
+
+  # Random seed for reproducibility
+  # Set to a specific value to reproduce test runs
+  # Leave null for random seed each run
+  seed: null
+
+  # Enable parallel test execution
+  # Speeds up test runs with multiple workers
+  # Note: Not implemented in MVP
+  parallel: true
+
+  # Quick mode for CI/CD
+  # Reduces num_examples to 10 for faster feedback
+  quick_mode: false
+
+  # Verbosity level
+  # 0 = quiet (errors only)
+  # 1 = normal (progress and results)
+  # 2 = verbose (detailed execution info)
+  verbosity: 1
+
+# Shrinking Configuration
+shrinking:
+  # Enable counterexample shrinking
+  # When a test fails, find the minimal failing example
+  enable_shrinking: true
+
+  # Maximum time for shrinking in seconds
+  # Increase for complex counterexamples
+  max_shrink_time: 60
+
+  # Shrinking strategy
+  # - "aggressive": Try many simplifications (slower but better results)
+  # - "balanced": Balance speed and quality (default)
+  # - "fast": Quick shrinking (faster but may not find minimal example)
+  strategy: "balanced"
+
+# Type Strategy Configuration
+strategies:
+  # Integer generation
+  integers:
+    # Default range for integers (null = unbounded)
+    min_value: null
+    max_value: null
+
+  # Float generation
+  floats:
+    # Default range for floats (null = unbounded)
+    min_value: null
+    max_value: null
+    # Allow NaN and infinity values
+    allow_nan: false
+    allow_infinity: false
+
+  # String generation
+  strings:
+    # Default length range for strings
+    min_length: 0
+    max_length: 100
+    # Character set (null = all Unicode)
+    # Options: "ascii", "printable", "alphanumeric", null
+    charset: null
+
+  # Collection generation
+  collections:
+    # Default size range for lists, sets, dicts
+    min_size: 0
+    max_size: 100
+
+# Error Handling Configuration
+error_handling:
+  # Retry failed operations
+  # Note: Not implemented in MVP
+  enable_retry: false
+
+  # Maximum number of retries
+  max_retries: 3
+
+  # Retry delay in seconds (exponential backoff)
+  retry_delay: 1
+
+  # Include stack traces in error messages
+  include_stack_trace: true
+
+  # Error message verbosity
+  # - "minimal": Error type and message only
+  # - "normal": Error with context and suggestions
+  # - "detailed": Full error with stack trace and remediation
+  error_verbosity: "normal"
+
+# Reporting Configuration
+reporting:
+  # Report format
+  # Options: "text", "json", "html", "markdown"
+  # Note: Only "text" implemented in MVP
+  format: "text"
+
+  # Include input distribution statistics
+  include_distribution: true
+
+  # Include shrinking details in reports
+  include_shrinking_details: true
+
+  # Save reports to file
+  save_to_file: false
+
+  # Report output directory
+  output_dir: "test-reports"
+
+# Coverage Configuration
+# Note: Not implemented in MVP
+coverage:
+  # Enable coverage tracking
+  enable_tracking: false
+
+  # Minimum coverage threshold (0.0 to 1.0)
+  min_coverage: 0.8
+
+  # Identify coverage gaps
+  identify_gaps: false
+
+# Performance Configuration
+performance:
+  # Enable strategy caching
+  # Note: Not implemented in MVP
+  enable_caching: false
+
+  # Cache size (number of strategies to cache)
+  cache_size: 100
+
+  # Enable profiling
+  enable_profiling: false
+
+  # Profile output directory
+  profile_output_dir: "profiles"
+
+# Framework Integration
+frameworks:
+  # Pytest configuration
+  pytest:
+    # Enable pytest plugin
+    enabled: true
+
+    # Pytest markers for property tests
+    markers:
+      - "property"
+      - "hypothesis"
+
+    # Collect property tests
+    collect_property_tests: true
+
+  # Jest/Vitest configuration
+  # Note: Not implemented in MVP
+  jest:
+    enabled: false
+
+  vitest:
+    enabled: false
+
+# MCP Server Configuration
+mcp:
+  # Hypothesis MCP server
+  hypothesis:
+    # Server command
+    command: "node"
+
+    # Server arguments
+    args:
+      - "mcp-servers/hypothesis-mcp-server/dist/index.js"
+
+    # Environment variables
+    env: {}
+
+    # Connection timeout in seconds
+    timeout: 10
+
+    # Retry connection on failure
+    retry_connection: true
+
+    # Maximum connection retries
+    max_retries: 3
+
+# Logging Configuration
+logging:
+  # Log level
+  # Options: "DEBUG", "INFO", "WARNING", "ERROR", "CRITICAL"
+  level: "INFO"
+
+  # Log format
+  # Options: "simple", "detailed", "json"
+  format: "simple"
+
+  # Log to file
+  log_to_file: false
+
+  # Log file path
+  log_file: "pbt.log"
+
+  # Log rotation
+  rotate_logs: true
+
+  # Maximum log file size in MB
+  max_log_size: 10
+
+  # Number of backup log files to keep
+  backup_count: 5
+
+# Development Configuration
+development:
+  # Enable debug mode
+  debug: false
+
+  # Enable hot reload
+  # Note: Not implemented in MVP
+  hot_reload: false
+
+  # Development server port
+  # Note: Not implemented in MVP
+  dev_server_port: 8080
+
+# CI/CD Configuration
+ci:
+  # Enable CI/CD mode
+  # Automatically sets quick_mode=true and verbosity=0
+  enabled: false
+
+  # Fail fast on first failure
+  fail_fast: false
+
+  # Generate CI-friendly reports
+  ci_reports: true
+
+  # Report format for CI
+  # Options: "junit", "json", "text"
+  ci_report_format: "junit"
+
+# Advanced Configuration
+advanced:
+  # Custom type handlers
+  # Note: Not implemented in MVP
+  custom_type_handlers: {}
+
+  # Custom shrinkers
+  # Note: Not implemented in MVP
+  custom_shrinkers: {}
+
+  # Custom report formats
+  # Note: Not implemented in MVP
+  custom_report_formats: {}
+
+  # Extensibility plugins
+  # Note: Not implemented in MVP
+  plugins: []

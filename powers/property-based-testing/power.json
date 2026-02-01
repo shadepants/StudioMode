@@ -1,0 +1,203 @@
+{
+    "name": "property-based-testing",
+    "displayName": "Property-Based Testing Power",
+    "version": "0.1.0-mvp",
+    "description": "Generate and execute property-based tests automatically from Python code",
+    "author": "Kiro Team",
+    "license": "MIT",
+    "keywords": [
+        "testing",
+        "property-based-testing",
+        "hypothesis",
+        "test-generation",
+        "python"
+    ],
+    "repository": {
+        "type": "git",
+        "url": "https://github.com/kiro/powers/property-based-testing"
+    },
+    "bugs": {
+        "url": "https://github.com/kiro/powers/property-based-testing/issues"
+    },
+    "homepage": "https://kiro.dev/powers/pbt",
+    "documentation": "https://kiro.dev/powers/pbt/docs",
+    "category": "testing",
+    "tags": [
+        "testing",
+        "quality-assurance",
+        "automation",
+        "python"
+    ],
+    "capabilities": {
+        "languages": [
+            "python"
+        ],
+        "frameworks": [
+            "pytest",
+            "hypothesis"
+        ],
+        "features": [
+            "test-generation",
+            "type-analysis",
+            "counterexample-shrinking",
+            "error-handling"
+        ]
+    },
+    "requirements": {
+        "python": ">=3.8",
+        "node": ">=16.0.0"
+    },
+    "dependencies": {
+        "python": {
+            "hypothesis": ">=6.0.0",
+            "pytest": ">=7.0.0",
+            "pydantic": ">=2.0.0",
+            "mcp": ">=0.1.0"
+        },
+        "node": {
+            "@modelcontextprotocol/sdk": ">=0.1.0"
+        }
+    },
+    "mcpServers": [
+        {
+            "name": "hypothesis-mcp-server",
+            "description": "MCP server for Hypothesis property-based testing",
+            "path": "mcp-servers/hypothesis-mcp-server",
+            "command": "node",
+            "args": [
+                "mcp-servers/hypothesis-mcp-server/dist/index.js"
+            ],
+            "env": {},
+            "tools": [
+                "analyze_python_types",
+                "generate_hypothesis_test",
+                "execute_hypothesis_test",
+                "shrink_counterexample"
+            ]
+        }
+    ],
+    "configuration": {
+        "default": {
+            "num_examples": 100,
+            "timeout_seconds": 60,
+            "enable_shrinking": true,
+            "max_shrink_time": 60,
+            "parallel": true,
+            "quick_mode": false,
+            "verbosity": 1
+        },
+        "schema": {
+            "type": "object",
+            "properties": {
+                "num_examples": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Number of test examples to generate"
+                },
+                "timeout_seconds": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Timeout for test execution in seconds"
+                },
+                "seed": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 4294967295,
+                    "description": "Random seed for reproducibility"
+                },
+                "enable_shrinking": {
+                    "type": "boolean",
+                    "description": "Whether to shrink failing counterexamples"
+                },
+                "max_shrink_time": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "description": "Maximum time for shrinking in seconds"
+                },
+                "parallel": {
+                    "type": "boolean",
+                    "description": "Whether to run tests in parallel"
+                },
+                "quick_mode": {
+                    "type": "boolean",
+                    "description": "Quick mode with fewer examples for CI/CD"
+                },
+                "verbosity": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 2,
+                    "description": "Verbosity level (0=quiet, 1=normal, 2=verbose)"
+                }
+            }
+        }
+    },
+    "commands": [
+        {
+            "name": "generate-test",
+            "description": "Generate a property-based test from a function",
+            "usage": "kiro pbt generate-test <file> <function>"
+        },
+        {
+            "name": "execute-test",
+            "description": "Execute a property-based test",
+            "usage": "kiro pbt execute-test <test-file> <test-name>"
+        },
+        {
+            "name": "analyze-function",
+            "description": "Analyze a function's type signature",
+            "usage": "kiro pbt analyze-function <file> <function>"
+        }
+    ],
+    "files": {
+        "main": "src/core.py",
+        "readme": "POWER.md",
+        "changelog": "CHANGELOG.md",
+        "license": "LICENSE"
+    },
+    "scripts": {
+        "install": "pip install -e .",
+        "test": "pytest tests/",
+        "lint": "pylint src/",
+        "format": "black src/ tests/",
+        "build-mcp": "cd mcp-servers/hypothesis-mcp-server && npm install && npm run build"
+    },
+    "mvp": {
+        "status": "in-development",
+        "version": "0.1.0-mvp",
+        "features": [
+            "Python-only support",
+            "Basic type annotations (int, str, list, dict)",
+            "Hypothesis integration",
+            "Pytest plugin",
+            "Error handling",
+            "Counterexample shrinking"
+        ],
+        "limitations": [
+            "No JavaScript/TypeScript support",
+            "No custom strategies",
+            "No coverage tracking",
+            "No parallel execution",
+            "No advanced reporting"
+        ],
+        "roadmap": {
+            "full-release": {
+                "version": "1.0.0",
+                "features": [
+                    "JavaScript/TypeScript support with fast-check",
+                    "Custom strategy builders",
+                    "Coverage tracking and gap identification",
+                    "Parallel test execution",
+                    "Advanced reporting (HTML, JSON, Markdown)",
+                    "Test conversion from example-based tests",
+                    "Performance optimization",
+                    "Extensibility APIs"
+                ]
+            }
+        }
+    },
+    "support": {
+        "documentation": "https://kiro.dev/powers/pbt/docs",
+        "community": "https://discord.gg/kiro",
+        "issues": "https://github.com/kiro/powers/property-based-testing/issues"
+    }
+}

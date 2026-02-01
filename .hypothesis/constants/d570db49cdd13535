@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\agents\refactoring_agent.py
+# hypothesis_version: 6.151.3
+
+[0.1, 0.3, 0.5, 0.7, 0.8, 60000, ', ', '.core', '.kiro', 'ERROR', 'FAILED', 'PASSED', 'code_content', 'collected', 'complexity', 'complexity_issues', 'error', 'errors', 'extract', 'extract_functions', 'failed', 'failures', 'file_path', 'function', 'improve_naming', 'naming', 'naming_issues', 'original_code', 'output', 'passed', 'refactoring', 'rename', 'repeated_code', 'simplify', 'simplify_complexity', 'source_files', 'specialization', 'tests', 'total']

@@ -7,9 +7,28 @@ import requests
 from watchdog.observers import Observer
 from watchdog.events import FileSystemEventHandler
 
-INCOMING_DIR = os.path.abspath("./workspace/incoming")
-PROCESSED_DIR = os.path.abspath("./workspace/processed")
-API_URL = "http://localhost:8000/sources/add"
+
+# --- IMPORTS ---
+import sys
+current_dir = os.path.dirname(os.path.abspath(__file__))
+core_dir = os.path.abspath(os.path.join(current_dir, ".."))
+project_root = os.path.abspath(os.path.join(core_dir, ".."))
+
+for d in [project_root, core_dir, current_dir]:
+    if d not in sys.path:
+        sys.path.insert(0, d)
+
+try:
+    from config.settings import MEMORY_SERVER_URL, INCOMING_DIR, PROCESSED_DIR
+except ImportError:
+    # Fallback to local config directory if structure varies
+    from core.config.settings import MEMORY_SERVER_URL, INCOMING_DIR, PROCESSED_DIR
+
+# Ensure directories exist
+os.makedirs(INCOMING_DIR, exist_ok=True)
+os.makedirs(PROCESSED_DIR, exist_ok=True)
+
+API_URL = f"{MEMORY_SERVER_URL}/sources/add"
 
 class LibrarianHandler(FileSystemEventHandler):
     def on_created(self, event):

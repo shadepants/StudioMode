@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\core\utils\validation_pipeline.py
+# hypothesis_version: 6.151.3
+
+['--config', '--config-file', '--no-error-summary', '--output-format=json', '--rcfile', '--score=no', '.py', ':', ': error:', ': note:', ': warning:', 'E', 'F', 'column', 'convention', 'error', 'exec', 'fatal', 'flake8', 'info', 'line', 'linting', 'message', 'message-id', 'mypy', 'path', 'pylint', 'r', 'refactor', 'syntax', 'syntax-error', 'type', 'type-error', 'type_checking', 'utf-8', 'validation_', 'warning', '⚠', '✗']

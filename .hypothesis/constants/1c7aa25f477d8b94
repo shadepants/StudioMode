@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\agents\documentation_agent.py
+# hypothesis_version: 6.151.3
+
+[0.2, 0.5, 0.7, 0.9, 100, '.md', '.py', 'README', 'README.md', '^#\\s+.+', '_', '__init__', 'changes', 'class', 'code_content', 'description', 'doc_types', 'docstring', 'docstrings', 'document code', 'documentation', 'existing_content', 'function', 'guide', 'guide_files', 'guide_title', 'readme', 'readme_files', 'source_files', 'specialization', 'tutorial']

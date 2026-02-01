@@ -1,0 +1,69 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Code Complexity Analyzer Configuration",
+    "type": "object",
+    "properties": {
+        "thresholds": {
+            "type": "object",
+            "properties": {
+                "cyclomatic": {
+                    "type": "number",
+                    "minimum": 1,
+                    "default": 10,
+                    "description": "Cyclomatic complexity threshold"
+                },
+                "cognitive": {
+                    "type": "number",
+                    "minimum": 1,
+                    "default": 15,
+                    "description": "Cognitive complexity threshold"
+                },
+                "language_specific": {
+                    "type": "object",
+                    "additionalProperties": {
+                        "type": "object",
+                        "properties": {
+                            "cyclomatic": {
+                                "type": "number",
+                                "minimum": 1
+                            },
+                            "cognitive": {
+                                "type": "number",
+                                "minimum": 1
+                            }
+                        }
+                    },
+                    "description": "Language-specific threshold overrides"
+                }
+            }
+        },
+        "exclude_patterns": {
+            "type": "array",
+            "items": {
+                "type": "string"
+            },
+            "description": "Glob patterns for files to exclude from analysis"
+        },
+        "ci_mode": {
+            "type": "object",
+            "properties": {
+                "enabled": {
+                    "type": "boolean",
+                    "default": false,
+                    "description": "Enable CI/CD mode"
+                },
+                "baseline_file": {
+                    "type": "string",
+                    "description": "Path to baseline complexity file"
+                },
+                "tolerance": {
+                    "type": "number",
+                    "minimum": 0,
+                    "maximum": 1,
+                    "default": 0.1,
+                    "description": "Acceptable complexity increase (0.1 = 10%)"
+                }
+            }
+        }
+    }
+}

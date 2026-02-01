@@ -1,0 +1,17 @@
+{
+    "name": "Subagents Phase Update Reminder",
+    "version": "1.0.0",
+    "description": "Remind to update project status when phase documents are modified",
+    "when": {
+        "type": "fileEdited",
+        "patterns": [
+            ".kiro/subagents/**/*COMPLETE.md",
+            ".kiro/subagents/**/*KICKOFF.md",
+            ".kiro/subagents/**/*SPEC.md"
+        ]
+    },
+    "then": {
+        "type": "askAgent",
+        "prompt": "A phase document was just updated. Please check if PROJECT_STATUS.md and NEXT_STEPS.md need to be updated to reflect this progress. Update them if necessary."
+    }
+}

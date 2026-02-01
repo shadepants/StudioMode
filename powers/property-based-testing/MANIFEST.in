@@ -1,0 +1,22 @@
+# Include documentation
+include README.md
+include LICENSE
+include CONTRIBUTING.md
+
+# Include configuration files
+include pyproject.toml
+include setup.py
+include requirements.txt
+include pytest.ini
+
+# Include templates
+recursive-include templates *.jinja *.j2
+
+# Include MCP server configurations
+recursive-include mcp-servers *.json *.md
+
+# Exclude build artifacts
+global-exclude __pycache__
+global-exclude *.py[cod]
+global-exclude *.so
+global-exclude .DS_Store

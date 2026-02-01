@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\plugins\kiro\kiro_template_engine.py
+# hypothesis_version: 6.151.3
+
+['MemoryClient', 'async ', 'async def', 'async_required', 'config', 'def ', 'doc_style', 'forbidden_imports', 'google', 'property_based', 'pytest', 'required_base_class', 'required_imports', 'sync', 'test_framework', 'test_style']

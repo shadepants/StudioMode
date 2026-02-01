@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\models.py
+# hypothesis_version: 6.151.3
+
+['cancelled', 'completed', 'documentation', 'failed', 'idle', 'implementation', 'in_progress', 'pending', 'queued', 'refactoring', 'testing']

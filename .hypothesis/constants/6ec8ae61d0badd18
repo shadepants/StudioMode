@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\core\coordination\task_coordinator.py
+# hypothesis_version: 6.151.3
+
+[0.1, '.core', '.py', 'cancelled', 'completed', 'core', 'failed', 'idle', 'in_progress', 'pending', 'queued', 'tests', 'working']

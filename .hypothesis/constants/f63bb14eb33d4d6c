@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\powers\code-complexity-analyzer\src\models\complexity.py
+# hypothesis_version: 6.151.3
+
+[0.0, 'Language is required', 'analysis_id', 'average_cognitive', 'average_cyclomatic', 'change_rate', 'code_examples', 'cognitive_complexity', 'commit_hash', 'complexity_issues', 'current_complexity', 'data_points', 'decreasing', 'estimated_impact', 'exceeds_threshold', 'file_path', 'files_analyzed', 'function_name', 'functions', 'functions_analyzed', 'high', 'historical_average', 'increasing', 'is_new_function', 'language', 'line_number', 'lines_of_code', 'low', 'max_cognitive', 'max_cyclomatic', 'median_cognitive', 'median_cyclomatic', 'medium', 'min_cognitive', 'min_cyclomatic', 'name', 'nesting_depth', 'parameters_count', 'priority', 'stable', 'suggestions', 'summary_statistics', 'threshold_violations', 'time_period_days', 'timestamp', 'total_functions', 'total_violations', 'trend_direction', 'violation_rate', 'violations']

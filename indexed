@@ -1,0 +1,51 @@
+# Studio Mode Codebase Index
+
+## Core Infrastructure & Config
+
+- `.core/config/settings.py`: Central configuration management (Environment variables, Agent settings).
+- `.core/config/governor.json`: Policy and throttling definitions for the Governance layer.
+- `.core/integrations/kiro_adapter.py`: Universal adapter for bidirectional communication with Kiro.
+- `deploy/docker-compose.yml`: Production deployment orchestration for Memory and Workers.
+
+## Core Logic & Libraries (`.core/lib/`)
+
+- `autonomous_agent.py`: Base implementation for agent logic, including tool calling and memory access.
+- `refinement_loop.py`: The heart of the system—manages the iterative Build -> Review -> Fix cycle.
+- `context_gatherer.py`: Aggregates codebase context, relevant documentation, and task history for agents.
+- `resilience.py`: Implements senior-level strategies: Jittered Backoff, Token Buckets, and Failover.
+- `governor.py`: Safety proxy that enforces token quotas and policy constraints on agent actions.
+- `langgraph_cortex.py`: LangGraph-based logic for complex agentic workflows.
+
+## Core Services (`.core/services/`)
+
+- `base_service.py`: Base class providing common functionality for all agent services.
+- `critic_service.py`: The Critic Agent service, responsible for code review and policy enforcement.
+- `engineer_service.py`: The Engineer Agent service, responsible for autonomous code generation.
+- `memory_server.py`: The central FastAPI server managing the project's state and LanceDB memory.
+- `scout_service.py`: The Scout Agent service, specialized in research and web data harvesting.
+- `task_manager.py`: Logic for managing task lifecycles (IDLE, EXECUTING, REVIEW).
+- `vector_store.py`: Interface for LanceDB vector storage and semantic search.
+
+## Hive Spokes (`.core/spokes/`)
+
+- `orchestrator.ps1`: The primary PowerShell control loop driving the Hive cycle (Map-Plan-Build-Verify).
+- `librarian.py`: Watchdog-based service that auto-ingests files from `workspace/incoming`.
+- `engineer_worker.py`: Worker process for background code execution tasks.
+
+## Models & Schemas (`.core/models/`)
+
+- `task.py`: Pydantic models for Task definitions, priority, and state transitions.
+- `state.py`: Global Hive state schema and snapshot models.
+
+## Frontend UI (`studio-governor/`)
+
+- `src/App.tsx`: Main entry point for the Flight Deck (Studio Governor) dashboard.
+- `src/components/AgentFeed.tsx`: Real-time feed of agent activities and status updates.
+- `src/components/TaskBoard.tsx`: Visual board for tracking tasks across the Hive loop.
+- `src/lib/api.ts`: API client for communicating with the Memory Server.
+
+## Workflows & Scripts
+
+- `.agent/workflows/hive-cycle.md`: Definition of the full Map-Plan-Build-Verify lifecycle.
+- `start_hive.ps1`: Unified launcher script for the entire Studio Mode ecosystem.
+- `scripts/install.ps1`: Environment setup and dependency installation script.

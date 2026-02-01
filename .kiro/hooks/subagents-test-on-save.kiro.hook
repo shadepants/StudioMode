@@ -1,0 +1,13 @@
+{
+  "name": "Subagents Test on Save",
+  "version": "1.0.0",
+  "description": "Automatically run tests when subagents Python files are saved",
+  "when": {
+    "type": "fileEdited",
+    "patterns": [".kiro/subagents/**/*.py"]
+  },
+  "then": {
+    "type": "askAgent",
+    "prompt": "A Python file in the subagents system was just saved. Run the relevant tests for this file using pytest. If it's a test file, run that test file. If it's a source file, run the corresponding test file. Show me the results and fix any failures."
+  }
+}

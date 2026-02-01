@@ -9,3 +9,35 @@ coverage/
 Thumbs.db
 workspace/incoming/*
 !workspace/incoming/.gitkeep
+__pycache__/
+*.pyc
+workspace/agent_output/
+.pytest_cache/
+.core/memory/lancedb/
+
+# Logs
+logs/
+mem_log.txt
+server.log
+server_err.log
+vite.log
+vite_err.log
+
+# Kiro MCP Manager - Sensitive configuration files
+.kiro/settings/
+
+# SQLite temporary files
+*.db-shm
+*.db-wal
+
+# Cleanup staging (to be moved out of repo)
+PROJECT_MOVE_OUT/
+temp_workspace/
+
+# Nested artifacts
+**/node_modules/
+**/dist/
+**/.cache/
+**/package-lock.json
+*.db*
+!package-lock.json

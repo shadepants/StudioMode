@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\agents\implementation_agent.py
+# hypothesis_version: 6.151.3
+
+[0.2, 0.4, 0.6, 0.8, 'AsyncMemoryClient', 'BaseAgentService', 'Generating code', 'Service', 'Validating code', 'Writing files', '\\brequests\\.', '\\btime\\.sleep\\(', '_', 'agent', 'attr', 'class', 'def process_task', 'delete', 'description', 'execute', 'files', 'generic', 'get', 'implementation', 'is_agent', 'is_service', 'memory', 'needs_async', 'needs_config', 'needs_memory_client', 'post', 'put', 'query', 'required_imports', 'server', 'service', 'specialization']

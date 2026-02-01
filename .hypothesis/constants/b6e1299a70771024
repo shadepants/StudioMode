@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\powers\code-complexity-analyzer\src\core\directory_analyzer.py
+# hypothesis_version: 6.151.3
+
+[0.0, '*', 'directory', 'languages', 'total_lines', 'total_parameters']

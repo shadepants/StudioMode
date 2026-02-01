@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\core\utils\progress_tracker.py
+# hypothesis_version: 6.151.3
+
+[0.0, '%Y-%m-%d %H:%M:%S', 'Metrics reset', 'average_duration', 'completed', 'description', 'duration', 'error_message', 'error_type', 'errors_by_type', 'event', 'failed', 'files', 'files_modified', 'files_modified_count', 'follow_up_tasks', 'last_update', 'message', 'metrics_reset', 'priority', 'progress', 'progress_update', 'retry_count', 'started', 'status', 'subagent_id', 'success_rate', 'task_completion', 'task_failure', 'task_id', 'task_start', 'task_type', 'tasks_active', 'tasks_by_subagent', 'tasks_completed', 'tasks_failed', 'tasks_started', 'timestamp', 'total_duration', 'unknown']

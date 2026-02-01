@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\plugins\studio\__init__.py
+# hypothesis_version: 6.151.3
+
+['StudioPluginFactory', 'StudioTemplateEngine', 'studio']

@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\plugins\studio\studio_context_provider.py
+# hypothesis_version: 6.151.3
+
+['.studio/config', 'BaseAgentService', 'async_required', 'conventions', 'doc_style', 'import_style', 'numpy', 'product', 'pytest', 'required_base_class', 'required_imports', 'structure', 'studio_mode', 'studio_patterns', 'tech', 'test_framework']

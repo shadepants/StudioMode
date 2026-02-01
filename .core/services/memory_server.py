@@ -1,72 +1,124 @@
 # .core/services/memory_server.py
 import os
-import hashlib
 import time
-import sqlite3
 import asyncio
 import json
 import uuid
-import math
-from typing import List, Optional, Literal, Dict, Any
-from enum import Enum
+from typing import List, Optional, Dict, Any
 from contextlib import asynccontextmanager
 
-import aiofiles
-import lancedb
-from lancedb.pydantic import LanceModel, Vector
-from lancedb.embeddings import get_registry
 from fastapi import FastAPI, HTTPException, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
-# --- CONFIGURATION ---
-DB_URI = "./.core/memory/lancedb"
-SQLITE_DB = "./.core/memory/tasks.db"
-DOCS_DIR = "./docs/system_context"
-WORKSPACE_DIR = "./workspace"
-EMBEDDING_MODEL_NAME = "sentence-transformers/all-MiniLM-L6-v2"
-SYNC_INTERVAL = 60  # Seconds
-BUFFER_SIZE = 5     # Auto-flush after 5 items (ReMe Lite)
-DECAY_RATE = 0.0001 # OpenMemory Decay Factor
+# --- IMPORTS ---
+import sys
+# Add project root and .core to sys.path
+current_dir = os.path.dirname(os.path.abspath(__file__))
+core_dir = os.path.abspath(os.path.join(current_dir, ".."))
+project_root = os.path.abspath(os.path.join(core_dir, ".."))
 
-# --- ENUMS ---
-class AgentState(str, Enum):
-    IDLE = "IDLE"
-    PLANNING = "PLANNING"
-    EXECUTING = "EXECUTING"
-    REVIEW = "REVIEW"
+for d in [project_root, core_dir, current_dir]:
+    if d not in sys.path:
+        sys.path.insert(0, d)
 
-VALID_TRANSITIONS = {
-    AgentState.IDLE: [AgentState.PLANNING, AgentState.EXECUTING],
-    AgentState.PLANNING: [AgentState.EXECUTING, AgentState.IDLE],
-    AgentState.EXECUTING: [AgentState.REVIEW, AgentState.PLANNING], 
-    AgentState.REVIEW: [AgentState.IDLE, AgentState.PLANNING]
-}
+try:
+    # Try absolute imports from the project root perspective
+    from config.settings import DB_URI, SQLITE_DB, SYNC_INTERVAL, WORKSPACE_DIR
+    from models.state import AgentState, VALID_TRANSITIONS
+    from services.vector_store import VectorStore, MemoryEntry
+    from services.file_manager import FileManager
+    from services.task_manager import TaskManager, TaskCreateRequest, TaskUpdateRequest, TaskClaimRequest
+    from services.state_manager import StateManager, StateUpdateRequest
+    from services.research_manager import ResearchManager, SourceAddRequest
+except ImportError as e:
+    print(f"[!] Primary Import Error: {e}")
+    try:
+        # Fallback for different execution contexts
+        from .settings import DB_URI, SQLITE_DB, SYNC_INTERVAL, WORKSPACE_DIR
+        from .models import AgentState, VALID_TRANSITIONS
+        from .vector_store import VectorStore
+        from .file_manager import FileManager
+        from .task_manager import TaskManager
+        from .state_manager import StateManager
+        from .research_manager import ResearchManager
+    except (ImportError, ValueError) as e2:
+        print(f"[!] Secondary Import Error: {e2}")
+        # Final attempt: direct imports if paths are already in sys.path correctly
+        import settings as config
+        from settings import DB_URI, SQLITE_DB, SYNC_INTERVAL, WORKSPACE_DIR
+        from state import AgentState, VALID_TRANSITIONS
+        from vector_store import VectorStore
+        from file_manager import FileManager
+        from task_manager import TaskManager
+        from state_manager import StateManager
+        from research_manager import ResearchManager
 
-# --- DATA MODELS ---
-func = get_registry().get("sentence-transformers").create(name=EMBEDDING_MODEL_NAME)
+# --- GATEWAY IMPORTS ---
+try:
+    from ..integrations.kiro_adapter import KiroAdapter
+except (ImportError, ValueError):
+    from integrations.kiro_adapter import KiroAdapter
 
-class MemoryEntry(LanceModel):
-    id: str
-    text: str = func.SourceField()
-    vector: Vector(func.ndims()) = func.VectorField()
-    type: str 
-    metadata: str # JSON string: { "prev_id": "...", "source": "..." }
-    timestamp: float
+# --- GLOBAL SERVICE CONTAINER ---
+class ServiceContainer:
+    cortex: Optional[VectorStore] = None
+    files: Optional[FileManager] = None
+    tasks: Optional[TaskManager] = None
+    state: Optional[StateManager] = None
+    research: Optional[ResearchManager] = None
+    # Gateway Adapters
+    kiro_adapter: Optional[KiroAdapter] = None
 
-class FileHash(LanceModel):
-    file_path: str
-    content_hash: str
-    last_updated: float
+services = ServiceContainer()
 
-class ResearchJob(BaseModel):
-    id: str
-    topic: str
-    status: str 
-    progress: float 
-    logs: List[str] = []
-    result_summary: Optional[str] = None
+# --- BACKGROUND TASKS ---
+async def doc_sync_loop():
+    """Background loop for file syncing."""
+    while True:
+        try:
+            if services.files:
+                await asyncio.to_thread(services.files.sync_documentation)
+        except Exception as e:
+            print(f"[!] Sync error: {e}")
+        await asyncio.sleep(SYNC_INTERVAL)
 
+# --- LIFECYCLE ---
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    print(f"[*] Initializing Modular Memory System...")
+    os.makedirs(os.path.dirname(DB_URI), exist_ok=True)
+    os.makedirs(WORKSPACE_DIR, exist_ok=True)
+    
+    # Initialize Services
+    services.cortex = VectorStore(DB_URI)
+    services.files = FileManager(services.cortex)
+    services.tasks = TaskManager(SQLITE_DB)
+    services.state = StateManager(services.cortex)
+    services.research = ResearchManager(SQLITE_DB, services.cortex)
+    
+    # Initialize Gateway Adapters
+    # Note: Adapter needs a client. Since we are IN the server, we might need a workaround 
+    # or the adapter needs to use the TaskManager directly if possible.
+    # For now, we will instantiate a client pointing to self (localhost)
+    from ..lib.memory_client import AsyncMemoryClient
+    local_client = AsyncMemoryClient(base_url="http://127.0.0.1:8000")
+    services.kiro_adapter = KiroAdapter(memory_client=local_client)
+    
+    # Start Background Loop
+    asyncio.create_task(doc_sync_loop())
+    
+    yield
+    print("[*] Shutting down.")
+    if services.cortex: services.cortex.flush()
+    if services.tasks: services.tasks.close()
+    if services.research: services.research.close()
+
+# --- API ---
+app = FastAPI(lifespan=lifespan)
+app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+
+# --- MODELS (Specific to API layer) ---
 class AddMemoryRequest(BaseModel):
     text: str
     type: str 
@@ -80,387 +132,239 @@ class QueryRequest(BaseModel):
 class FileWriteRequest(BaseModel):
     path: str
     content: str
-
-class TaskCreateRequest(BaseModel):
-    text: str
-    assignee: str
-    priority: str = "normal"
-    metadata: dict = {}
-
-class TaskUpdateRequest(BaseModel):
-    task_id: str
-    status: str
-    metadata: dict = {}
-
-class StateUpdateRequest(BaseModel):
-    new_state: AgentState
-
-class SourceAddRequest(BaseModel):
-    title: str
-    type: str
-    url: str
-    summary: str = ""
-    tags: List[str] = []
-    checksum: str
-
-# --- GLOBAL CONTEXT ---
-class SystemContext:
-    cortex: Optional[Any] = None 
-    tbl_hashes = None
-    current_state = AgentState.IDLE
-    sql_conn = None
-
-ctx = SystemContext()
-
-# --- SMART CORTEX (Hybrid Architecture) ---
-class SmartCortex:
-    def __init__(self, db: lancedb.DBConnection):
-        self.tbl = db.create_table("memory", schema=MemoryEntry, exist_ok=True)
-        self.buffer: List[Dict[str, Any]] = []
-        self.last_episodic_id: Optional[str] = None
-        try:
-            last_entry = self.tbl.search().where("type='episodic'").limit(1).to_list()
-            if last_entry:
-                self.last_episodic_id = last_entry[0]['id']
-        except Exception:
-            pass
-
-    def add(self, text: str, type: str, metadata: Dict[str, Any] = {}) -> str:
-        if type == "episodic":
-            metadata["prev_id"] = self.last_episodic_id
-        
-        entry_id = str(uuid.uuid4())
-        timestamp = time.time()
-        
-        entry = {
-            "id": entry_id,
-            "text": text,
-            "type": type,
-            "metadata": json.dumps(metadata),
-            "timestamp": timestamp
-        }
-
-        if type == "episodic":
-            self.buffer.append(entry)
-            self.last_episodic_id = entry_id
-            if len(self.buffer) >= BUFFER_SIZE:
-                self.flush()
-        else:
-            self.tbl.add([entry])
-            
-        return entry_id
-
-    def flush(self):
-        if not self.buffer: return
-        print(f"[Cortex] Flushing {len(self.buffer)} items to Long-Term Memory...")
-        self.tbl.add(self.buffer)
-        self.buffer = []
-
-    def search(self, query: str, limit: int = 5, filter_type: Optional[str] = None) -> List[Dict]:
-        pool_size = limit * 3
-        q = self.tbl.search(query).limit(pool_size)
-        if filter_type:
-            q = q.where(f"type = '{filter_type}'")
-        candidates = q.to_list()
-        if not candidates: return []
-        
-        now = time.time()
-        reranked = []
-        for item in candidates:
-            raw_score = 1.0 - item.get('_distance', 0.5)
-            age_hours = (now - item['timestamp']) / 3600
-            time_penalty = 1 / (1 + (DECAY_RATE * age_hours))
-            final_score = raw_score * time_penalty
-            item['_score'] = final_score
-            reranked.append(item)
-        reranked.sort(key=lambda x: x['_score'], reverse=True)
-        return reranked[:limit]
-
-# --- BACKGROUND TASKS ---
-async def doc_sync_loop():
-    while True:
-        try:
-            await asyncio.to_thread(_sync_documentation)
-        except Exception as e:
-            print(f"[!] Sync error: {e}")
-        await asyncio.sleep(SYNC_INTERVAL)
-
-def _sync_documentation():
-    if not os.path.exists(DOCS_DIR): return
-    if not ctx.cortex: return
-    try:
-        if ctx.tbl_hashes:
-            stored_hashes = {row["file_path"]: row["content_hash"] for row in ctx.tbl_hashes.to_pandas().to_dict('records')}
-        else:
-            stored_hashes = {}
-    except Exception as e:
-        print(f"[!] Hash Load Error: {e}")
-        stored_hashes = {}
     
-    for root, _, files in os.walk(DOCS_DIR):
-        for file in files:
-            if not file.endswith(".md"): continue
-            full_path = os.path.join(root, file)
-            try:
-                with open(full_path, "r", encoding="utf-8") as f:
-                    content = f.read()
-            except Exception:
-                continue
-            current_hash = hashlib.md5(content.encode()).hexdigest()
-            if full_path not in stored_hashes or stored_hashes[full_path] != current_hash:
-                print(f"[+] Syncing file: {file}")
-                meta = {"source": full_path, "hash": current_hash}
-                ctx.cortex.add(content, "knowledge", meta)
-                ctx.tbl_hashes.add([FileHash(file_path=full_path, content_hash=current_hash, last_updated=time.time())])
+class AgentRegistration(BaseModel):
+    agent_id: str
+    agent_type: str
+    capabilities: List[str] = []
 
-def init_sqlite():
-    ctx.sql_conn = sqlite3.connect(SQLITE_DB, check_same_thread=False)
-    ctx.sql_conn.row_factory = sqlite3.Row
-    cur = ctx.sql_conn.cursor()
-    cur.execute("""CREATE TABLE IF NOT EXISTS tasks (
-        id TEXT PRIMARY KEY, 
-        text TEXT, 
-        assignee TEXT, 
-        claimed_by TEXT,
-        status TEXT, 
-        priority TEXT, 
-        metadata TEXT, 
-        created_at REAL, 
-        updated_at REAL
-    )""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS sources (id TEXT PRIMARY KEY, title TEXT, type TEXT, url TEXT, summary TEXT, tags TEXT, checksum TEXT, created_at REAL)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS ontology_nodes (id TEXT PRIMARY KEY, label TEXT, type TEXT, metadata TEXT, created_at REAL)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS ontology_edges (source_id TEXT, target_id TEXT, relation TEXT, weight REAL, PRIMARY KEY (source_id, target_id, relation))""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS datasets (id TEXT PRIMARY KEY, name TEXT, description TEXT, schema TEXT, row_count INTEGER, storage_path TEXT, created_at REAL)""")
-    cur.execute("""CREATE TABLE IF NOT EXISTS semantic_cache (query_hash TEXT PRIMARY KEY, query_text TEXT, response TEXT, embedding BLOB, hit_count INTEGER DEFAULT 1, last_accessed REAL)""")
-    ctx.sql_conn.commit()
+class ReflectRequest(BaseModel):
+    task_id: str
+    failure_reason: str
+    pattern: str
+    solution: Optional[str] = None
 
-# --- LIFECYCLE ---
-@asynccontextmanager
-async def lifespan(app: FastAPI):
-    print(f"[*] Initializing Hybrid Memory System (Mem0+Zep+ReMe)...")
-    os.makedirs(os.path.dirname(DB_URI), exist_ok=True)
-    os.makedirs(WORKSPACE_DIR, exist_ok=True)
-    db = lancedb.connect(DB_URI)
-    ctx.cortex = SmartCortex(db)
-    ctx.tbl_hashes = db.create_table("file_hashes", schema=FileHash, exist_ok=True)
-    init_sqlite()
-    asyncio.create_task(doc_sync_loop())
-    yield
-    print("[*] Shutting down.")
-    if ctx.cortex: ctx.cortex.flush()
-    if ctx.sql_conn: ctx.sql_conn.close()
+# --- ENDPOINTS: STATE ---
 
-# --- API INIT ---
-app = FastAPI(lifespan=lifespan)
-app.add_middleware(CORSMiddleware, allow_origins=["*"], allow_credentials=True, allow_methods=["*"], allow_headers=["*"])
+@app.get("/state")
+def get_state():
+    if not services.state: raise HTTPException(503, "Initializing")
+    return {"current_state": services.state.get_state()}
 
-active_jobs = {}
+@app.post("/state/update")
+def update_state(req: StateUpdateRequest):
+    return services.state.update_state(req)
 
-# --- ENDPOINTS ---
-
-async def run_research_pipeline(job_id: str, topic: str):
-    job = active_jobs[job_id]
-    try:
-        job.status = "scouting"
-        job.logs.append(f"Deploying Scout Agent for: {topic}")
-        await asyncio.sleep(2)
-        job.status = "ingesting"
-        job.progress = 0.3
-        job.logs.append("Found 5 high-quality sources. Handing over to Librarian.")
-        await asyncio.sleep(2)
-        job.status = "synthesizing"
-        job.progress = 0.7
-        job.logs.append("Architecting Knowledge Graph nodes...")
-        cur = ctx.sql_conn.cursor()
-        node_id = str(uuid.uuid4())
-        cur.execute("INSERT INTO ontology_nodes (id, label, type, created_at) VALUES (?, ?, ?, ?)", (node_id, topic, "concept", time.time()))
-        ctx.sql_conn.commit()
-        job.status = "complete"
-        job.progress = 1.0
-        job.result_summary = f"Research complete. Created Knowledge Graph node {node_id}."
-        job.logs.append("Pipeline finished successfully.")
-    except Exception as e:
-        job.status = "failed"
-        job.logs.append(f"Pipeline Error: {str(e)}")
+# --- ENDPOINTS: RESEARCH & KNOWLEDGE ---
 
 @app.post("/research/start")
 async def start_research(background_tasks: BackgroundTasks, topic: str, depth: int = 1):
-    job_id = str(uuid.uuid4())
-    new_job = ResearchJob(id=job_id, topic=topic, status="starting", progress=0.0)
-    active_jobs[job_id] = new_job
-    background_tasks.add_task(run_research_pipeline, job_id, topic)
+    job_id = await services.research.start_research(topic, background_tasks)
     return {"status": "started", "job_id": job_id}
 
 @app.get("/research/status")
 def get_research_status():
-    return list(active_jobs.values())
+    return services.research.get_research_status()
 
 @app.get("/sources")
 def get_sources(limit: int = 50):
-    cur = ctx.sql_conn.cursor()
-    cur.execute("SELECT * FROM sources ORDER BY created_at DESC LIMIT ?", (limit,))
-    return [dict(row) for row in cur.fetchall()]
+    return services.research.get_sources(limit)
 
 @app.post("/sources/add")
 def add_source(req: SourceAddRequest):
-    id = str(uuid.uuid4())
-    now = time.time()
-    cur = ctx.sql_conn.cursor()
-    cur.execute("""INSERT INTO sources (id, title, type, url, summary, tags, checksum, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)""", (id, req.title, req.type, req.url, req.summary, json.dumps(req.tags), req.checksum, now))
-    ctx.sql_conn.commit()
-    ctx.cortex.add(text=f"Source: {req.title}\nSummary: {req.summary}", type="knowledge", metadata={"source_id": id, "url": req.url, "type": req.type})
-    return {"status": "success", "id": id}
+    source_id = services.research.add_source(req)
+    return {"status": "success", "id": source_id}
 
 @app.get("/knowledge/graph")
 def get_knowledge_graph():
-    cur = ctx.sql_conn.cursor()
-    nodes = cur.execute("SELECT * FROM ontology_nodes").fetchall()
-    edges = cur.execute("SELECT * FROM ontology_edges").fetchall()
-    return {"nodes": [dict(row) for row in nodes], "edges": [dict(row) for row in edges]}
+    return services.research.get_knowledge_graph()
 
-@app.post("/memory/query")
-def query_memory(req: QueryRequest):
-    cur = ctx.sql_conn.cursor()
-    query_hash = hashlib.md5(req.text.encode()).hexdigest()
-    cached = cur.execute("SELECT response FROM semantic_cache WHERE query_hash = ?", (query_hash,)).fetchone()
-    if cached:
-        cur.execute("UPDATE semantic_cache SET hit_count = hit_count + 1, last_accessed = ? WHERE query_hash = ?", (time.time(), query_hash))
-        ctx.sql_conn.commit()
-        return {"results": json.loads(cached['response']), "source": "cache"}
-    results = ctx.cortex.search(req.text, req.limit, req.filter_type)
-    cur.execute("""INSERT OR REPLACE INTO semantic_cache (query_hash, query_text, response, last_accessed) VALUES (?, ?, ?, ?)""", (query_hash, req.text, json.dumps(results), time.time()))
-    ctx.sql_conn.commit()
-    return {"results": results, "source": "vector_db"}
+# --- ENDPOINTS: MEMORY ---
 
 @app.post("/memory/add")
 def add_memory(req: AddMemoryRequest):
-    id = ctx.cortex.add(req.text, req.type, req.metadata)
-    return {"status": "success", "id": id}
+    mem_id = services.cortex.add(req.text, req.type, req.metadata)
+    return {"status": "success", "id": mem_id}
+
+@app.post("/memory/query")
+def query_memory(req: QueryRequest):
+    return services.research.query_memory_with_cache(req.text, req.limit, req.filter_type)
 
 @app.get("/memory/feed")
 def get_memory_feed(limit: int = 20):
-    try:
-        # Fetch generic pool of episodic memories
-        res = ctx.cortex.tbl.search().where("type='episodic'").limit(limit*5).to_list()
-        # Sort by timestamp desc in memory (LanceDB append-only naturally orders, but parallel writes might jitter)
-        res.sort(key=lambda x: x['timestamp'], reverse=True)
-        return res[:limit]
-    except Exception as e:
-        print(f"Feed Error: {e}")
-        return []
+    return services.cortex.get_feed(limit)
 
-@app.get("/state")
-def get_state():
-    return {"current_state": ctx.current_state}
+# --- ENDPOINTS: REFLECT ---
 
-@app.post("/state/update")
-def update_state(req: StateUpdateRequest):
-    if req.new_state not in VALID_TRANSITIONS.get(ctx.current_state, []):
-        raise HTTPException(400, f"Invalid transition from {ctx.current_state} to {req.new_state}")
-    old_state = ctx.current_state
-    ctx.current_state = req.new_state
-    ctx.cortex.add(text=f"System state transitioned from {old_state} to {ctx.current_state}", type="episodic", metadata={"old_state": old_state, "new_state": ctx.current_state})
-    return {"status": "success", "current_state": ctx.current_state}
+@app.post("/reflect/log_lesson")
+def log_lesson(req: ReflectRequest):
+    """Log a failed pattern to LESSONS.md for future learning."""
+    lessons_path = os.path.join(".core/memory", "LESSONS.md")
+    
+    # Ensure file exists
+    if not os.path.exists(lessons_path):
+        os.makedirs(os.path.dirname(lessons_path), exist_ok=True)
+        with open(lessons_path, "w") as f:
+            f.write("# Lessons Learned\n\n---\n\n")
+    
+    lesson_entry = f"""## Pattern: Task {req.task_id} Failure
+- **Date**: {time.strftime('%Y-%m-%d %H:%M:%S')}
+- **Task ID**: {req.task_id}
+- **Issue**: {req.failure_reason}
+- **Pattern to Avoid**:
+```
+{req.pattern}
+```
+{f'- **Solution**: {req.solution}' if req.solution else ''}
+
+---
+"""
+    
+    # Append to LESSONS.md
+    with open(lessons_path, "a") as f:
+        f.write(lesson_entry)
+    
+    # Also log to episodic memory
+    services.cortex.add(
+        f"Lesson learned from task {req.task_id}: {req.failure_reason}", 
+        "episodic", 
+        {"task_id": req.task_id, "action": "reflect", "reason": req.failure_reason}
+    )
+    
+    return {"status": "success", "lesson_logged": True}
+
+@app.get("/reflect/lessons")
+def get_lessons():
+    """Retrieve all lessons learned."""
+    lessons_path = os.path.join(".core/memory", "LESSONS.md")
+    if os.path.exists(lessons_path):
+        with open(lessons_path, "r") as f:
+            return {"content": f.read()}
+    return {"content": "# Lessons Learned\n\nNo lessons recorded yet."}
+
+# --- ENDPOINTS: FILES ---
 
 @app.get("/fs/list")
 async def list_files(path: str = ""):
-    safe_base = os.path.abspath(WORKSPACE_DIR)
-    target_path = os.path.abspath(os.path.join(WORKSPACE_DIR, path))
-    if not os.path.commonpath([safe_base, target_path]) == safe_base: raise HTTPException(403, "Access Denied")
-    if not os.path.exists(target_path): return []
-    items = []
-    for entry in os.scandir(target_path):
-        items.append({"name": entry.name, "type": "directory" if entry.is_dir() else "file", "path": os.path.relpath(entry.path, WORKSPACE_DIR)})
-    return items
+    return await services.files.list_files(path)
 
 @app.get("/fs/read")
-async def read_file_content(path: str):
-    safe_base = os.path.abspath(WORKSPACE_DIR)
-    target_path = os.path.abspath(os.path.join(WORKSPACE_DIR, path))
-    if not os.path.commonpath([safe_base, target_path]) == safe_base: raise HTTPException(403, "Access Denied")
-    if not os.path.exists(target_path) or not os.path.isfile(target_path): raise HTTPException(404, "File not found")
-    async with aiofiles.open(target_path, 'r', encoding='utf-8') as f: content = await f.read()
-    return {"path": path, "content": content}
+async def read_file(path: str):
+    return await services.files.read_file(path)
 
 @app.post("/fs/write")
 async def write_file(req: FileWriteRequest):
-    safe_base = os.path.abspath(WORKSPACE_DIR)
-    target_path = os.path.abspath(os.path.join(WORKSPACE_DIR, req.path))
-    if not os.path.commonpath([safe_base, target_path]) == safe_base: raise HTTPException(403, "Access Denied")
-    os.makedirs(os.path.dirname(target_path), exist_ok=True)
-    async with aiofiles.open(target_path, 'w', encoding='utf-8') as f: await f.write(req.content)
-    return {"status": "success", "path": req.path}
+    return await services.files.write_file(req.path, req.content)
+
+# --- ENDPOINTS: TASKS ---
 
 @app.post("/tasks/create")
 def create_task(req: TaskCreateRequest):
-    task_id = str(uuid.uuid4())
-    now = time.time()
-    cur = ctx.sql_conn.cursor()
-    cur.execute("""INSERT INTO tasks (id, text, assignee, claimed_by, status, priority, metadata, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)""", (task_id, req.text, req.assignee, None, "pending", req.priority, json.dumps(req.metadata), now, now))
-    ctx.sql_conn.commit()
+    task_id = services.tasks.create_task(req)
+    # Log creation
+    services.cortex.add(f"New Task Created: {req.text}", "episodic", {"task_id": task_id})
     return {"status": "success", "task_id": task_id}
-
-class TaskClaimRequest(BaseModel):
-    task_id: str
-    agent_id: str
 
 @app.post("/tasks/claim")
 def claim_task(req: TaskClaimRequest):
-    now = time.time()
-    cur = ctx.sql_conn.cursor()
-    # Atomic check and update
-    cur.execute("SELECT status, claimed_by FROM tasks WHERE id = ?", (req.task_id,))
-    row = cur.fetchone()
-    if not row: raise HTTPException(404, "Task not found")
-    if row["status"] != "pending" or row["claimed_by"] is not None:
-        raise HTTPException(400, "Task already claimed or not pending")
-    
-    cur.execute("""UPDATE tasks SET status = 'in_progress', claimed_by = ?, updated_at = ? WHERE id = ?""", (req.agent_id, now, req.task_id))
-    ctx.sql_conn.commit()
-    
-    # Log to Cortex
-    ctx.cortex.add(text=f"Agent '{req.agent_id}' claimed task {req.task_id[:8]}...", type="episodic", metadata={"task_id": req.task_id, "agent": req.agent_id, "action": "claim"})
-    return {"status": "success"}
+    res = services.tasks.claim_task(req)
+    services.cortex.add(
+        f"Agent '{req.agent_id}' claimed task {req.task_id}", 
+        "episodic", 
+        {"task_id": req.task_id, "agent": req.agent_id, "action": "claim"}
+    )
+    return res
+
+@app.post("/tasks/update")
+def update_task_endpoint(req: TaskUpdateRequest):
+    res = services.tasks.update_task(req)
+    # Log update
+    msg = f"Task {req.task_id} updated to '{req.status}'"
+    services.cortex.add(
+        msg, "episodic", 
+        {"task_id": req.task_id, "status": req.status, "action": "update"}
+    )
+    return res
 
 @app.get("/tasks/list")
 def list_tasks(status: Optional[str] = None, assignee: Optional[str] = None):
-    cur = ctx.sql_conn.cursor()
-    query = "SELECT * FROM tasks WHERE 1=1"
-    params = []
-    if status:
-        query += " AND status = ?"
-        params.append(status)
-    if assignee:
-        query += " AND assignee = ?"
-        params.append(assignee)
-    cur.execute(query, params)
-    return {"tasks": [dict(row) for row in cur.fetchall()]}
+    return {"tasks": services.tasks.list_tasks(status, assignee)}
 
-@app.post("/tasks/update")
-def update_task(req: TaskUpdateRequest):
-    now = time.time()
-    cur = ctx.sql_conn.cursor()
-    cur.execute("SELECT metadata FROM tasks WHERE id = ?", (req.task_id,))
-    row = cur.fetchone()
-    if not row: raise HTTPException(404, "Task not found")
-    existing_meta = json.loads(row["metadata"])
-    existing_meta.update(req.metadata)
-    cur.execute("""UPDATE tasks SET status = ?, metadata = ?, updated_at = ? WHERE id = ?""", (req.status, json.dumps(existing_meta), now, req.task_id))
-    ctx.sql_conn.commit()
+@app.get("/tasks/{task_id}")
+def get_task(task_id: str):
+    task = services.tasks.get_task(task_id)
+    if not task:
+        raise HTTPException(404, "Task not found")
+    # Parse metadata string to JSON for the API response
+    if "metadata" in task and isinstance(task["metadata"], str):
+        try:
+            task["metadata"] = json.loads(task["metadata"])
+        except:
+            pass
+    return task
+
+# --- ENDPOINTS: GATEWAY (Phase 7) ---
+
+@app.post("/gateway/kiro/task")
+async def gateway_kiro_task(payload: Dict[str, Any]):
+    """
+    Dedicated endpoint for Kiro Subagent tasks.
+    Accepts Kiro JSON -> Adapts -> Creates Hive Task.
+    """
+    if not services.kiro_adapter:
+        raise HTTPException(503, "Kiro Adapter not initialized")
     
-    # Log to Cortex
-    msg = f"Task {req.task_id[:8]}... updated to '{req.status}'"
-    if req.status == 'review': msg += " (Ready for Review)"
-    elif req.status == 'completed': msg += " (Completed)"
-    
-    ctx.cortex.add(text=msg, type="episodic", metadata={"task_id": req.task_id, "status": req.status, "action": "update"})
+    result = await services.kiro_adapter.handle_request(payload)
+    if result.success:
+        return result.dict()
+    else:
+        raise HTTPException(400, result.message)
+
+# --- ENDPOINTS: AGENTS ---
+# (Simple in-memory registry for now, can be moved to state_manager later)
+registered_agents: Dict[str, dict] = {}
+
+@app.post("/agents/register")
+def register_agent(req: AgentRegistration):
+    registered_agents[req.agent_id] = {
+        "agent_id": req.agent_id,
+        "agent_type": req.agent_type,
+        "capabilities": req.capabilities,
+        "last_heartbeat": time.time(),
+        "status": "online"
+    }
+    services.cortex.add(
+        f"Agent '{req.agent_id}' registered", "episodic", 
+        {"agent_id": req.agent_id, "action": "register"}
+    )
     return {"status": "success"}
+
+@app.post("/agents/heartbeat/{agent_id}")
+def heartbeat(agent_id: str):
+    if agent_id in registered_agents:
+        registered_agents[agent_id]["last_heartbeat"] = time.time()
+        registered_agents[agent_id]["status"] = "online"
+        return {"status": "ok"}
+    raise HTTPException(404, "Agent not registered")
+
+@app.get("/agents/{agent_id}/next")
+def get_next_task(agent_id: str):
+    task = services.tasks.get_next_task(agent_id)
+    if task:
+        services.cortex.add(
+            f"Agent '{agent_id}' auto-claimed task {task['id']}", 
+            "episodic", 
+            {"task_id": task["id"], "agent": agent_id}
+        )
+        return {"task": task, "claimed": True}
+    return {"task": None}
 
 @app.get("/")
 def health_check():
-    return {"status": "online", "state": ctx.current_state, "mode": "hybrid"}
+    state = services.state.get_state() if services.state else "STARTUP"
+    return {"status": "online", "state": state, "mode": "modular"}
 
 if __name__ == "__main__":
     import uvicorn
     uvicorn.run(app, host="127.0.0.1", port=8000)
+

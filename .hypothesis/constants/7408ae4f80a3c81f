@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\.kiro\subagents\plugins\kiro\utils\performance.py
+# hypothesis_version: 6.151.3
+
+[0.0, 0.5, 1.0, 2.0, 5.0, 30.0, 120.0, '=', 'No metrics recorded', 'PERFORMANCE SUMMARY', 'avg', 'count', 'error', 'execute_command', 'generate_code', 'load_context', 'max', 'min', 'ok', 'read_file', 'total', 'warning', 'write_file', '✅', '❌']

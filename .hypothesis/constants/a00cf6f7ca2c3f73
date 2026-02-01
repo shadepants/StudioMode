@@ -1,0 +1,4 @@
+# file: C:\Users\User\Repositories\StudioMode\powers\code-complexity-analyzer\src\core\threshold_manager.py
+# hypothesis_version: 6.151.3
+
+['cognitive', 'cyclomatic', 'global', 'language', 'project']

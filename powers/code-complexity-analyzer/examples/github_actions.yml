@@ -1,0 +1,124 @@
+name: Code Complexity Analysis
+
+on:
+  pull_request:
+    branches: [main, develop]
+  push:
+    branches: [main]
+
+jobs:
+  complexity-check:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+        with:
+          fetch-depth: 0 # Fetch all history for trend analysis
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Install complexity analyzer
+        run: |
+          cd powers/code-complexity-analyzer
+          pip install -e .
+
+      - name: Run complexity analysis
+        run: |
+          python -m complexity_analyzer.cli analyze src/ \
+            --ci-mode \
+            --baseline .complexity_baseline.json \
+            --tolerance 0.1 \
+            --format json \
+            --output complexity_report.json
+
+      - name: Generate HTML report
+        if: always()
+        run: |
+          python -m complexity_analyzer.cli report \
+            --format html \
+            --output complexity_report.html
+
+      - name: Upload report artifact
+        if: always()
+        uses: actions/upload-artifact@v3
+        with:
+          name: complexity-report
+          path: |
+            complexity_report.json
+            complexity_report.html
+
+      - name: Comment PR with results
+        if: github.event_name == 'pull_request'
+        uses: actions/github-script@v6
+        with:
+          script: |
+            const fs = require('fs');
+            const report = JSON.parse(fs.readFileSync('complexity_report.json', 'utf8'));
+
+            const comment = `## 📊 Complexity Analysis Results
+
+            **Summary:**
+            - Files analyzed: ${report.files_analyzed}
+            - Functions analyzed: ${report.functions_analyzed}
+            - Average cyclomatic complexity: ${report.average_cyclomatic.toFixed(2)}
+            - Average cognitive complexity: ${report.average_cognitive.toFixed(2)}
+            - Violations: ${report.violations.length}
+
+            ${report.violations.length > 0 ? '⚠️ **Threshold violations detected!**' : '✅ **All checks passed!**'}
+
+            [View detailed report](../actions/runs/${context.runId})
+            `;
+
+            github.rest.issues.createComment({
+              issue_number: context.issue.number,
+              owner: context.repo.owner,
+              repo: context.repo.repo,
+              body: comment
+            });
+
+      - name: Fail if violations detected
+        run: |
+          python -m complexity_analyzer.cli analyze src/ \
+            --ci-mode \
+            --baseline .complexity_baseline.json \
+            --fail-on-violation
+
+  update-baseline:
+    runs-on: ubuntu-latest
+    if: github.ref == 'refs/heads/main' && github.event_name == 'push'
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Set up Python
+        uses: actions/setup-python@v4
+        with:
+          python-version: "3.10"
+
+      - name: Install complexity analyzer
+        run: |
+          cd powers/code-complexity-analyzer
+          pip install -e .
+
+      - name: Update baseline
+        run: |
+          python -m complexity_analyzer.cli analyze src/ \
+            --save-baseline .complexity_baseline.json
+
+      - name: Commit updated baseline
+        run: |
+          git config --local user.email "github-actions[bot]@users.noreply.github.com"
+          git config --local user.name "github-actions[bot]"
+          git add .complexity_baseline.json
+          git diff --quiet && git diff --staged --quiet || git commit -m "Update complexity baseline [skip ci]"
+          git push
